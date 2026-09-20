@@ -29,13 +29,13 @@ void HardFault_Handler(void)
     
     // Get current stack pointer
     __asm volatile ("mov %0, sp" : "=r" (g_hardFaultInfo.stack_pointer));
-    
+
     // Get FreeRTOS tick count (if scheduler is running)
     g_hardFaultInfo.tick_count = xTaskGetTickCount();
-    
+
     // Get heap information (if heap is still functional)
     g_hardFaultInfo.heap_free = xPortGetFreeHeapSize();
-    
+
     // Try to extract fault PC and LR from the stack (if stack is valid)
     if (g_hardFaultInfo.stack_pointer >= 0x20000000 && 
         g_hardFaultInfo.stack_pointer < 0x20002000) {

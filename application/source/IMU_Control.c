@@ -4,6 +4,8 @@
 #include "stm32h7xx_nucleo.h"
 #include <stdio.h>
 #include "Bluetooth_Console.h"
+#include "FreeRTOS_task.h"
+
 
 void Display_IMU_Euler_Angles(void);
 void calculate_angles_complementary(int16_t ax, int16_t ay, int16_t az, 
@@ -95,33 +97,30 @@ void MX_I2C4_Init(void)
   {
     Error_Handler_IMU();
   }
-  /* USER CODE BEGIN I2C1_Init 2 */
-  /* USER CODE BEGIN I2C4_Init 0 */
+
 	GPIO_InitTypeDef GPIO_InitStruct_IMU_GPIO = {0};
-  /* USER CODE END I2C1_Init 2 */
-  		  /* USER CODE BEGIN I2C1  */
-		  /*Configure GPIO pin : PB0(SDA)*/
-		GPIO_InitStruct_IMU_GPIO.Pin 		= GPIO_PIN_0;
-		GPIO_InitStruct_IMU_GPIO.Mode 	= GPIO_MODE_IT_RISING_FALLING;
-		GPIO_InitStruct_IMU_GPIO.Pull 	= GPIO_NOPULL;
-		GPIO_InitStruct_IMU_GPIO.Speed 	= GPIO_SPEED_FREQ_LOW;
-		HAL_GPIO_Init(GPIOB, &GPIO_InitStruct_IMU_GPIO);
 
-    uint8_t IMUAdd = 0x68<<1;
-    uint16_t MemAddSize = 1;
-    uint8_t pData = 0x01;
-    
-    uint16_t Size = 1;
-    uint32_t Timeout = 100;
+  GPIO_InitStruct_IMU_GPIO.Pin 		= GPIO_PIN_7;
+  GPIO_InitStruct_IMU_GPIO.Mode 	= GPIO_MODE_IT_RISING_FALLING;
+  GPIO_InitStruct_IMU_GPIO.Pull 	= GPIO_NOPULL;
+  GPIO_InitStruct_IMU_GPIO.Speed 	= GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct_IMU_GPIO);
 
-    HAL_I2C_Mem_Write(&hi2c1, IMUAdd, 0x38, MemAddSize, &pData,  Size,  Timeout);
-    pData = 250;
-    HAL_I2C_Mem_Write(&hi2c1, IMUAdd, 0x19, MemAddSize, &pData,  Size,  Timeout); 
-    pData = 0x01;
-    HAL_I2C_Mem_Write(&hi2c1, IMUAdd, 0x1A, MemAddSize, &pData,  Size,  Timeout);     
+  uint8_t IMUAdd = 0x68<<1;
+  uint16_t MemAddSize = 1;
+  uint8_t pData = 0x01;
+  
+  uint16_t Size = 1;
+  uint32_t Timeout = 100;
+
+  HAL_I2C_Mem_Write(&hi2c1, IMUAdd, 0x38, MemAddSize, &pData,  Size,  Timeout);
+  pData = 250;
+  HAL_I2C_Mem_Write(&hi2c1, IMUAdd, 0x19, MemAddSize, &pData,  Size,  Timeout); 
+  pData = 0x01;
+  HAL_I2C_Mem_Write(&hi2c1, IMUAdd, 0x1A, MemAddSize, &pData,  Size,  Timeout);     
   /*ENABLE INTERRUPT*/
-    HAL_NVIC_SetPriority(EXTI0_IRQn, 2, 0);  // Changed priority to 5 (lower priority than system)
-    HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+  HAL_NVIC_SetPriority(EXTI0_IRQn, 2, 0);  // Changed priority to 5 (lower priority than system)
+  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
 
 }
 
@@ -161,11 +160,10 @@ void IMU_Raw_Read(void) {
 void Display_IMU_Euler_Angles(void) {
     UartMessage_t msg;
     snprintf(msg.text, MSG_LEN, "%d : %d : %d \n\r", ax, ay, az);
-    if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS)
+    //if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS)
     {
         /* Queue full, message not sent */
     }
-  UartMessage_t msg; 
 }
 
 void calculate_angles_complementary(int16_t ax, int16_t ay, int16_t az, 

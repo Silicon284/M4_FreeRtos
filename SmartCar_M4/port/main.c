@@ -16,7 +16,10 @@
 #define HSEM_ID_0 (0U)
 
 static volatile uint32_t runTimeCounter = 0;
-
+extern SemaphoreHandle_t xMutex_m7, xSemaphore_m7;
+extern SemaphoreHandle_t xMutex_m4, xSemaphore_m4;
+extern QueueHandle_t xUartQueue;
+extern TaskHandle_t Ultrasonic_Trigger_Handle, Ultrasonic_distance_Handle;
 
 void BoardStartUp (void);
 
@@ -53,8 +56,7 @@ void BoardStartUp (void) {
 }
 
 void main(void) {
-    BSP_LED_Init(LED_RED);
-    BSP_LED_Toggle(LED_RED);
+    BSP_LED_Init(LED_YELLOW);
 
     __HAL_RCC_HSEM_CLK_ENABLE();     /*HW semaphore Clock enable*/
     

@@ -1,32 +1,38 @@
 
 #include <string.h>  // For memset
+#include <stdio.h>
+#include <stdint.h>
+#include <inttypes.h>
 #include "stm32h7xx_hal.h"
 #include "stm32h7xx_nucleo.h"
 #include <stdio.h>
 #include "Bluetooth_Console.h"
+#include "FreeRTOS.h"
+#include "FreeRTOS_task.h"
+#include "queue.h"
 
-# define MT_ENABLE 1
+#define MT_ENABLE 1
 
 // Motor A Enable Pin
-#define MT_A_EN_PIN                                GPIO_PIN_5
-#define MT_A_GPIO_PORT                              GPIOB
+#define MT_A_EN_PIN                                GPIO_PIN_6
+#define MT_A_GPIO_PORT                              GPIOC
 #define MT_A_EN_GPIO_CLK_ENABLE()                  __HAL_RCC_GPIOB_CLK_ENABLE()
 #define MT_A_EN_GPIO_CLK_DISABLE()                 __HAL_RCC_GPIOB_CLK_DISABLE()
 
 // Motor A Direction Control Pins
-#define MT_A_IN1_PIN                               GPIO_PIN_15
-#define MT_A_IN1_GPIO_PORT                         GPIOB
+#define MT_A_IN1_PIN                               GPIO_PIN_7
+#define MT_A_IN1_GPIO_PORT                         GPIOC
 #define MT_A_IN1_GPIO_CLK_ENABLE()                 __HAL_RCC_GPIOB_CLK_ENABLE()
 #define MT_A_IN1_GPIO_CLK_DISABLE()                __HAL_RCC_GPIOB_CLK_DISABLE()
 #define MT_A_IN1_AF                                GPIO_AF2_TIM12  // GPIO function
 
-#define MT_A_IN2_PIN                               GPIO_PIN_0
+#define MT_A_IN2_PIN                               GPIO_PIN_5
 #define MT_A_IN2_GPIO_PORT                         GPIOC
 #define MT_A_IN2_GPIO_CLK_ENABLE()                 __HAL_RCC_GPIOC_CLK_ENABLE()
 #define MT_A_IN2_GPIO_CLK_DISABLE()                __HAL_RCC_GPIOC_CLK_DISABLE()
 
 // Motor A Current Sense Pin (now using ADC3)
-#define MT_A_SENSE_PIN                             GPIO_PIN_1  // PC1 = ADC3_CH11
+#define MT_A_SENSE_PIN                             GPIO_PIN_1  // PC1 = ADC123_CH11
 #define MT_A_SENSE_GPIO_PORT                       GPIOC
 #define MT_A_SENSE_GPIO_CLK_ENABLE()               __HAL_RCC_GPIOC_CLK_ENABLE()
 #define MT_A_SENSE_GPIO_CLK_DISABLE()              __HAL_RCC_GPIOC_CLK_DISABLE()
@@ -52,7 +58,7 @@
 #define MT_B_IN2_AF                                GPIO_AF0_SWJ  // GPIO function
 
 // Motor B Current Sense Pin (using ADC3)
-#define MT_B_SENSE_PIN                             GPIO_PIN_0  // PC0 = ADC3_CH10  
+#define MT_B_SENSE_PIN                             GPIO_PIN_0  // PC0 = ADC123_CH10  
 #define MT_B_SENSE_GPIO_PORT                       GPIOC
 #define MT_B_SENSE_GPIO_CLK_ENABLE()               __HAL_RCC_GPIOC_CLK_ENABLE()
 #define MT_B_SENSE_GPIO_CLK_DISABLE()              __HAL_RCC_GPIOC_CLK_DISABLE()
@@ -60,10 +66,10 @@
 GPIO_InitTypeDef Motor_gpio_structure;
 
 // ADC handle for motor current sensing using ADC3
-ADC_HandleTypeDef hadc3;  // For PC1 (MT_A_SENSE) - using ADC3 Channel 11
+ADC_HandleTypeDef hadc3;
 ADC_ChannelConfTypeDef sConfig = {0};
 ADC_MultiModeTypeDef multimode = {0};
-
+extern QueueHandle_t xUartQueue;
 /**
   * @brief  This function is executed in case of error occurrence.
   * @retval None
@@ -180,9 +186,9 @@ void MotorControl_ADC_Reset(void)
 }
 
 void MotorControl_ADC_Channel_Init(void){
-
+    UartMessage_t msg;
     // Configure ADC3 Channel 11 for PC1 (Motor A Current Sense)
-    sConfig.Channel                 = ADC_CHANNEL_TEMPSENSOR;  // PC1 is ADC3 Channel 11
+    sConfig.Channel                 = ADC_CHANNEL_TEMPSENSOR;  // PC1 is ADC3 Channel 11 /*TEMP SENSOR PIN is NOT MAPPED TO EXTERNAL PORT GPIOs*/
     sConfig.Rank                    = ADC_REGULAR_RANK_1;
     sConfig.SamplingTime            = ADC_SAMPLETIME_2CYCLES_5;  // Longer sampling for stability
     sConfig.SingleDiff              = ADC_SINGLE_ENDED;
@@ -194,13 +200,11 @@ void MotorControl_ADC_Channel_Init(void){
     if (adc3_ch_status != HAL_OK)
     {
         snprintf(msg.text, MSG_LEN, "ADC3 Ch Error: %d, State: 0x%lX\r\n", adc3_ch_status, (unsigned long)hadc3.State);
-        if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) {
-            /* Queue full, message not sent */
-        }
+        Terminal_Display(msg.text);
         MT_Error_Handler();
     }
     
-    HAL_Delay(50);  // Initial delay for regulator
+    //HAL_Delay(50);  // Initial delay for regulator
 }
 
 void MotorControl_ADC_Init(void)
@@ -210,7 +214,7 @@ void MotorControl_ADC_Init(void)
     //MotorControl_ADC_Reset();
 
     __HAL_RCC_ADC3_CLK_ENABLE();
-    HAL_Delay(10);  // Allow clock to stabilize
+    //HAL_Delay(10);  // Allow clock to stabilize
     
     // Configure ADC3 for PC1 (MT_A_SENSE) - Channel 11
     hadc3.Instance                      = ADC3;
@@ -232,10 +236,8 @@ void MotorControl_ADC_Init(void)
     HAL_StatusTypeDef adc3_status = HAL_ADC_Init(&hadc3);
     if (adc3_status != HAL_OK)
     {
-        snprintf(msg.text, MSG_LEN, "ADC3 Init Error: %d, State: 0x%lX\r\n", adc3_status, (unsigned long)hadc3.State);
-        if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) {
-            /* Queue full, message not sent */
-        }
+        sprintf(msg.text, "ADC3 Init Error: %d, State: 0x%lX\r\n", adc3_status, (unsigned long)hadc3.State);
+        Terminal_Display(msg.text);
         MT_Error_Handler();
     }
 
@@ -250,10 +252,8 @@ void MotorControl_ADC_Init(void)
     
     MotorControl_ADC_Channel_Init();
 
-    snprintf(msg.text, MSG_LEN, "ADC3 initialization complete - State: 0x%lX, ready for conversions!\r\n", (unsigned long)hadc3.State);
-    if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) {
-        /* Queue full, message not sent */
-    }
+    sprintf(msg.text, "ADC3- State: 0x%lx , ready for conversions!\r\n", (unsigned long)hadc3.State);
+    Terminal_Display(msg.text);
 }
 
 uint16_t MotorControl_ReadCurrentA(void)
@@ -270,12 +270,12 @@ uint16_t MotorControl_ReadCurrentA(void)
     /*Ensure ADC is ready before starting*/
     if (hadc3.State != HAL_ADC_STATE_READY) {
         HAL_ADC_Stop(&hadc3);
-        HAL_Delay(10);
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
     
     /* Start ADC conversion*/
     HAL_StatusTypeDef start_status = HAL_ADC_Start(&hadc3);
-    HAL_Delay(500);  /* Longer delay for stability*/
+    vTaskDelay(pdMS_TO_TICKS(500));  /* Longer delay for stability*/
     
     if (start_status == HAL_OK)
     {
@@ -287,16 +287,17 @@ uint16_t MotorControl_ReadCurrentA(void)
             adcValue = HAL_ADC_GetValue(&hadc3);
             error_count = 0;  /* Reset error count on successful read*/
                         
-            snprintf(msg.text, MSG_LEN, "ReadCurrentA: %d\r\n", adcValue);
-            if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) {
+            sprintf(msg.text, "ReadCurrentA: %d\r\n", adcValue);
+            if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) 
+            {
                 /* Queue full, message not sent */
             }
         }
         else {
             error_count++;
-            snprintf(msg.text, MSG_LEN, "ReadCurrentA: failed, status = %d, errors = %d\r\n", 
-                    poll_status, error_count);
-            if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) {
+            snprintf(msg.text, MSG_LEN, "ReadCurrentA: failed, status = %d, errors = %d\r\n", poll_status, error_count);
+            if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) 
+            {
                 /* Queue full, message not sent */
             }
         }
@@ -306,14 +307,15 @@ uint16_t MotorControl_ReadCurrentA(void)
         error_count++;
         snprintf(msg.text, MSG_LEN, "ReadCurrentA: failed, status = %d, state = 0x%lX, errors = %d\r\n", 
                 start_status, (unsigned long)hadc3.State, error_count);
-        if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) {
+        if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) 
+        {
             /* Queue full, message not sent */
         }
 
          /* Try simple reset if ADC3 is stuck*/
         if (hadc3.State != HAL_ADC_STATE_READY) {
             HAL_ADC_Stop(&hadc3);
-            HAL_Delay(20);
+            vTaskDelay(pdMS_TO_TICKS(20));
         }
     }
 }

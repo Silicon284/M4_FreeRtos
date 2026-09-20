@@ -21,6 +21,11 @@ static volatile uint32_t runTimeCounter = 0;
 
 char Terminal_text[] = "Hello from Core M7 !\r\n";
 
+extern SemaphoreHandle_t xMutex_m7, xSemaphore_m7;
+extern SemaphoreHandle_t xMutex_m4, xSemaphore_m4;
+extern QueueHandle_t xUartQueue;
+TaskHandle_t Ultrasonic_Trigger_Handle = NULL, Ultrasonic_distance_Handle = NULL;
+
 void BoardStartUp (void);
 void Error_Handler(void);
 
@@ -141,7 +146,7 @@ void BoardStartUp (void) {
 
     /* Wait until CPU2 boots and enters in stop mode or timeout*/
     timeout = 0x0FFFFFFF;
-    while((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) != RESET) /*&& (timeout-- > 0)*/);
+    //while((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) != RESET) /*&& (timeout-- > 0)*/);
     if ( timeout < 0 ) {
     Error_Handler();
     }
@@ -165,7 +170,7 @@ void BoardStartUp (void) {
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   //BSP_LED_Init(LED_GREEN);
-  BSP_LED_Init(LED_YELLOW);  
+  BSP_LED_Init(LED_RED);  
   /* Initialize USER push-button, will be used to trigger an interrupt each time it's pressed.*/
   BSP_PB_Init(BUTTON_USER, BUTTON_MODE_EXTI);
 
@@ -181,8 +186,8 @@ void BoardStartUp (void) {
   MX_I2C4_Init();
   BlueTooth_Console_Init();
 
-  //MotorControl_Init();
-  //MotorControl_ADC_Init();
+  MotorControl_Init();
+  MotorControl_ADC_Init();
   
   HAL_StatusTypeDef statusI2C = HAL_OK;
 
@@ -201,7 +206,7 @@ void BoardStartUp (void) {
 
   HAL_HSEM_Release(HSEM_ID_0, 0);
   timeout = 0xFFFF;
-  while((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) == RESET)/* && (timeout-- > 0)*/);
+  //while((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) == RESET)/* && (timeout-- > 0)*/);
   if ( timeout < 0 ) {
     Error_Handler();
   }
@@ -228,8 +233,8 @@ void main(void) {
     xReturn = xTaskCreate(SM_Task_RedLedBlink, "RedLedBlink", configMINIMAL_STACK_SIZE, NULL, 1, NULL);
     xReturn = xTaskCreate(SM_Task_TerminalPrint, "TerminalPrint", configMINIMAL_STACK_SIZE, NULL, 1, NULL);
     xReturn = xTaskCreate(SM_Task_Motor_CurrentA, "MotorCurrentA", configMINIMAL_STACK_SIZE, NULL, 1, NULL);
-    xReturn = xTaskCreate(SM_Task_Ultrasonic_Trigger_Pulse, "Ultrasonic_Trigger", configMINIMAL_STACK_SIZE, NULL, 1, Ultrasonic_Trigger_Handle);
-    xReturn = xTaskCreate(SM_Task_Ultrasonic_Calculate_distance, "Ultrasonic_distance", configMINIMAL_STACK_SIZE, NULL, 1, Ultrasonic_distance_Handle);  
+    xReturn = xTaskCreate(SM_Task_Ultrasonic_Trigger_Pulse, "Ultrasonic_Trigger", configMINIMAL_STACK_SIZE, NULL, 1, &Ultrasonic_Trigger_Handle);
+    xReturn = xTaskCreate(SM_Task_Ultrasonic_Calculate_distance, "Ultrasonic_distance", configMINIMAL_STACK_SIZE, NULL, 1, &Ultrasonic_distance_Handle);  
 
     vTaskStartScheduler();
 }

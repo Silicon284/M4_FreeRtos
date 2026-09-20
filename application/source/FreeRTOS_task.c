@@ -1,4 +1,5 @@
 #include "FreeRTOS.h"
+#include "FreeRTOS_task.h"
 #include "task.h"
 #include "semphr.h"
 #include "queue.h"
@@ -9,16 +10,17 @@
 #include "stm32h7xx_hal.h"
 #include "stm32h7xx_nucleo.h"
 #include "Bluetooth_Console.h"
+#include "task.h"
 #include "IMU_Control.h"
 #include "MotorControl.h"
 #include "Ultrasonic_Sensor.h"
-#include "FreeRTOS_task.h"
+
 
 SemaphoreHandle_t xMutex_m7, xSemaphore_m7;
 SemaphoreHandle_t xMutex_m4, xSemaphore_m4;
 QueueHandle_t xUartQueue;
-TaskHandle_t Ultrasonic_Trigger_Handle = NULL, Ultrasonic_distance_Handle = NULL;
 
+extern TaskHandle_t Ultrasonic_Trigger_Handle, Ultrasonic_distance_Handle;
 
 volatile enum {
     RED = 5,
@@ -48,11 +50,13 @@ void SM_Task_RedLedBlink(void *pvParameters) {
             }
             xSemaphoreGive(xSemaphore_m7);          
         }
-        snprintf(msg.text, MSG_LEN, "Data from core m7\r\n");
+        
+        snprintf(msg.text, MSG_LEN, "Core M7\r\n");
         if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS)
         {
-            /* Queue full, message not sent */
-        }
+          /* Queue full, message not sent */
+        }   
+        
         BSP_LED_Toggle(LED_RED);
         vTaskDelay(pdMS_TO_TICKS(500));
     }
@@ -65,9 +69,9 @@ void SM_Task_YellowLedBlink(void *pvParameters) {
             traffic_signal = GREEN;
             xSemaphoreGive(xMutex_m4);            
         }
-        snprintf(msg.text, MSG_LEN, "Data from core m4\r\n");
+        snprintf(msg.text, MSG_LEN, "Core M4\r\n");
         if (xQueueSend(xUartQueue, &msg, pdMS_TO_TICKS(100)) != pdPASS) {
-            /* Queue full, message not sent */
+           /* Queue full, message not sent */
         }
         BSP_LED_Toggle(LED_YELLOW);
         vTaskDelay(pdMS_TO_TICKS(500));
@@ -83,10 +87,16 @@ void SM_Task_Motor_CurrentA (void *pvParameters){
 }
 
 void SM_Task_Ultrasonic_Trigger_Pulse(void *pvParameters) {
-  SM_Ultrasonic_Trigger_Pulse();
+    while (1) {
+        SM_Ultrasonic_Trigger_Pulse();
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
 }
 
 void SM_Task_Ultrasonic_Calculate_distance(void *pvParameters) {
-  SM_Ultrasonic_Calculate_distance();
-  vTaskResume(Ultrasonic_Trigger_Handle);
+    while (1) {
+        SM_Ultrasonic_Calculate_distance();
+        //vTaskResume(Ultrasonic_Trigger_Handle);
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
 }
