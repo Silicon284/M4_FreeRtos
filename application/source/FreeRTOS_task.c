@@ -100,3 +100,17 @@ void SM_Task_Ultrasonic_Calculate_distance(void *pvParameters) {
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
+
+void SM_Task_Actuate_MotorA(void *pvParameters) {
+    while (1) {
+        MotorControl_SetMotorA_Direction(0); // Example direction, replace with actual logic
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+void SM_Task_Actuate_MotorB(void *pvParameters) {
+    while (1) {
+        MotorControl_SetMotorB_Direction(0); // Example direction, replace with actual logic
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}

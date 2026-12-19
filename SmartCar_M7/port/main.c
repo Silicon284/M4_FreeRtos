@@ -235,6 +235,8 @@ void main(void) {
     xReturn = xTaskCreate(SM_Task_Motor_CurrentA, "MotorCurrentA", configMINIMAL_STACK_SIZE, NULL, 1, NULL);
     xReturn = xTaskCreate(SM_Task_Ultrasonic_Trigger_Pulse, "Ultrasonic_Trigger", configMINIMAL_STACK_SIZE, NULL, 1, &Ultrasonic_Trigger_Handle);
     xReturn = xTaskCreate(SM_Task_Ultrasonic_Calculate_distance, "Ultrasonic_distance", configMINIMAL_STACK_SIZE, NULL, 1, &Ultrasonic_distance_Handle);  
+    xReturn = xTaskCreate(SM_Task_Actuate_MotorA, "ActuateMotorA", configMINIMAL_STACK_SIZE, NULL, 1, NULL);
+    xReturn = xTaskCreate(SM_Task_Actuate_MotorB, "ActuateMotorB", configMINIMAL_STACK_SIZE, NULL, 1, NULL);
 
     vTaskStartScheduler();
 }

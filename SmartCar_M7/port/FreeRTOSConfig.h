@@ -6,7 +6,7 @@ extern uint32_t getRunTimeCounterValue(void);
 
 #define configTICK_TYPE_WIDTH_IN_BITS           TICK_TYPE_WIDTH_32_BITS
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY    (5<<4)
-#define configMINIMAL_STACK_SIZE                (0x200) /*Size in words*/
+#define configMINIMAL_STACK_SIZE                (0x100) /*Size in words*/
 #define configIDLE_TASK_STACK_SIZE              (0x100) /*Size in words (0x100 *4 = bytes)*/
 #define configMAX_PRIORITIES                    (6)
 #define configUSE_PREEMPTION                    1

@@ -81,7 +81,6 @@ void main(void) {
 
     // Verify semaphore creation was successful
     if(xMutex_m4 == NULL || xSemaphore_m4 == NULL ||xUartQueue == NULL) {
-        // Handle error - semaphore creation failed
         while(1);
     }
 

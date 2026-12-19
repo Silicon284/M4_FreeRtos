@@ -14,5 +14,7 @@ extern void SM_Task_YellowLedBlink(void *pvParameters);
 extern void SM_Task_Motor_CurrentA (void *pvParameters);
 extern void SM_Task_Ultrasonic_Trigger_Pulse(void *pvParameters);
 extern void SM_Task_Ultrasonic_Calculate_distance(void *pvParameters);
+extern void SM_Task_Actuate_MotorA(void *pvParameters);
+extern void SM_Task_Actuate_MotorB(void *pvParameters);
 
 #endif
